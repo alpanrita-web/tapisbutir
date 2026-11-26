@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TapisButir — Analisis Kualitas Butir Soal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Segoe UI', system-ui, sans-serif; }
+    .matrix-wrapper { max-height: 460px; overflow: auto; border: 1px solid #e5e7eb; border-radius: 0.5rem; }
+    .cell-input { width: 100%; min-width: 52px; padding: 4px 6px; text-align: center;
+                  text-transform: uppercase; outline: none; font-size: 13px; background: transparent; }
+    .cell-input:focus { background: #eef2ff; }
+    .cell-input.invalid { background: #fee2e2 !important; }
+    @media print {
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      body { font-size: 10.5pt; color: #000; }
+      .shadow-sm, .shadow { box-shadow: none !important; }
+      section { border: 1px solid #ccc !important; margin-bottom: 12pt !important; }
+      .page-break-before { page-break-before: always; }
+      table { font-size: 9pt; }
+    }
+    .print-only { display: none; }
+    .filter-btn-active { background: #4338ca; color: #fff; border-color: #4338ca; }
+    .filter-btn-inactive { background: #fff; color: #374151; border-color: #d1d5db; }
+    .filter-btn-inactive:hover { background: #f9fafb; }
+  </style>
+</head>
+<body class="bg-slate-50 text-gray-800 min-h-screen">
+
+<!-- PRINT HEADER -->
+<div class="print-only text-center pt-4 pb-2">
+  <h1 class="text-xl font-bold">TapisButir — Laporan Analisis Butir Soal</h1>
+  <p id="print-meta" class="text-sm text-gray-500 mt-1"></p>
+</div>
+
+<!-- APP HEADER -->
+<header class="bg-indigo-700 text-white shadow no-print">
+  <div class="max-w-screen-xl mx-auto px-5 py-4 flex items-center gap-3">
+    <svg class="w-8 h-8 text-indigo-200 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+        d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+    </svg>
+    <div>
+      <h1 class="text-2xl font-bold leading-tight">TapisButir</h1>
+      <p class="text-indigo-200 text-xs mt-0.5">Analisis Validitas &amp; Kualitas Butir Soal — 100% Client-side</p>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-screen-xl mx-auto px-5 py-6 space-y-5">
+
+  <!-- ═══════════════════════════════════════════════════
+       SECTION 1 — KONFIGURASI INSTRUMEN
+  ═══════════════════════════════════════════════════ -->
+  <section class="bg-white rounded-xl border border-gray-200 shadow-sm p-5 no-print" id="sec-config">
+    <h2 class="text-base font-semibold text-indigo-700 mb-4 flex items-center gap-2">
+      <span class="bg-indigo-100 text-indigo-700 rounded-full w-6 h-6 text-xs font-bold flex items-center justify-center">1</span>
+      Pengaturan Instrumen &amp; Parameter Statistik
+    </h2>
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div>
+        <label class="block text-xs font-medium text-gray-600 mb-1">Mode Instrumen</label>
+        <select id="cfg-mode" class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none">
+          <option value="dikotomis">Dikotomis (PG / B-S)</option>
+          <option value="politomis">Politomis (Uraian / Skala)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-600 mb-1">Jumlah Butir (k)</label>
+        <input id="cfg-k" type="number" min="1" max="100" value="10"
+          class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none" />
+      </div>
+      <div id="wrap-opts">
+        <label class="block text-xs font-medium text-gray-600 mb-1">Opsi PG (A–?)</label>
+        <select id="cfg-opts" class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none">
+          <option value="3">3 opsi (A–C)</option>
+          <option value="4" selected>4 opsi (A–D)</option>
+          <option value="5">5 opsi (A–E)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-600 mb-1">Taraf Signifikansi (α)</label>
+        <select id="cfg-alpha" class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none">
+          <option value="0.05" selected>0.05</option>
+          <option value="0.01">0.01</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-600 mb-1">Arah Uji</label>
+        <select id="cfg-tail" class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none">
+          <option value="two" selected>Dua Arah</option>
+          <option value="one">Satu Arah</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-600 mb-1">Metode Daya Beda</label>
+        <select id="cfg-disc" class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none">
+          <option value="50" selected>50% Atas/Bawah</option>
+          <option value="27">27% Atas/Bawah</option>
+        </select>
+      </div>
+      <div id="wrap-corr" class="hidden">
+        <label class="block text-xs font-medium text-gray-600 mb-1">Jenis Korelasi</label>
+        <select id="cfg-corr" class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none">
+          <option value="raw">Raw Item-Total</option>
+          <option value="corrected">Corrected Item-Total</option>
+        </select>
+      </div>
+    </div>
+    <div class="mt-3">
+      <button id="btn-apply" class="bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white px-5 py-2 rounded-lg text-sm font-medium transition">
+        ✓ Terapkan Konfigurasi
+      </button>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════
+       SECTION 2 — KONFIGURASI BUTIR
+  ═══════════════════════════════════════════════════ -->
+  <section class="bg-white rounded-xl border border-gray-200 shadow-sm p-5 no-print" id="sec-items">
+    <h2 class="text-base font-semibold text-indigo-700 mb-4 flex items-center gap-2">
+      <span class="bg-indigo-100 text-indigo-700 rounded-full w-6 h-6 text-xs font-bold flex items-center justify-center">2</span>
+      Konfigurasi Butir Soal
+    </h2>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm border-collapse" id="tbl-items">
+        <thead>
+          <tr class="bg-gray-50 text-xs text-gray-500 uppercase">
+            <th class="border border-gray-200 px-3 py-2 text-left w-20">Kode</th>
+            <th class="border border-gray-200 px-3 py-2 text-left">Deskripsi (opsional)</th>
+            <th id="th-key" class="border border-gray-200 px-3 py-2 text-left w-36">Kunci Jawaban</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-items"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════
+       SECTION 3 — DATA RESPONDEN
+  ═══════════════════════════════════════════════════ -->
+  <section class="bg-white rounded-xl border border-gray-200 shadow-sm p-5 no-print" id="sec-resp">
+    <h2 class="text-base font-semibold text-indigo-700 mb-3 flex items-center gap-2">
+      <span class="bg-indigo-100 text-indigo-700 rounded-full w-6 h-6 text-xs font-bold flex items-center justify-center">3</span>
+      Data Jawaban Responden
+    </h2>
+    <div class="flex flex-wrap gap-2 mb-3">
+      <button id="btn-add-row" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium transition">+ Tambah Responden</button>
+      <button id="btn-sample" class="bg-violet-600 hover:bg-violet-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium transition">🎲 Muat Data Contoh</button>
+      <button id="btn-tpl" class="bg-gray-500 hover:bg-gray-600 text-white px-3 py-1.5 rounded-lg text-xs font-medium transition">⬇ Unduh Template CSV</button>
+      <label class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer">
+        📂 Impor CSV <input id="inp-csv" type="file" accept=".csv,.txt" class="hidden" />
+      </label>
+    </div>
+    <div class="matrix-wrapper">
+      <table class="min-w-full text-sm border-collapse" id="tbl-matrix">
+        <thead id="thead-matrix"></thead>
+        <tbody id="tbody-matrix"></tbody>
+      </table>
+    </div>
+    <p class="text-xs text-gray-400 mt-1">Gunakan Tab/Enter untuk pindah sel. Klik ✕ untuk hapus responden.</p>
+  </section>
+
+  <!-- VALIDASI ERROR -->
+  <div id="div-errors" class="hidden bg-red-50 border border-red-200 rounded-xl p-4 no-print">
+    <p class="font-semibold text-red-700 text-sm mb-1">⚠ Validasi gagal — perbaiki data sebelum analisis:</p>
+    <ul id="ul-errors" class="list-disc list-inside text-xs text-red-600 space-y-0.5"></ul>
+  </div>
+
+  <!-- TOMBOL ANALISIS -->
+  <div class="flex gap-3 no-print">
+    <button id="btn-analyze"
+      class="bg-indigo-700 hover:bg-indigo-800 active:bg-indigo-900 text-white px-7 py-2.5 rounded-xl text-sm font-semibold shadow-sm transition">
+      ▶ Analisis Sekarang
+    </button>
+    <button id="btn-reset"
+      class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-5 py-2.5 rounded-xl text-sm font-semibold transition">
+      ↺ Reset Semua
+    </button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════
+       SECTION 4 — HASIL ANALISIS
+  ═══════════════════════════════════════════════════ -->
+  <div id="div-results" class="hidden space-y-5">
+
+    <!-- Summary cards -->
+    <section class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+      <h2 class="text-base font-semibold text-indigo-700 mb-3">📊 Ringkasan Instrumen</h2>
+      <div id="summary-cards" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3"></div>
+      <div id="zero-warn" class="hidden bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800"></div>
+    </section>
+
+    <!-- Recap table -->
+    <section class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+      <div class="flex flex-wrap items-start justify-between gap-3 mb-3 no-print">
+        <h2 class="text-base font-semibold text-indigo-700">📋 Rekapitulasi Butir</h2>
+        <div class="flex gap-1.5" id="filter-btns">
+          <button data-f="all"       class="filter-btn filter-btn-active   px-3 py-1 rounded-full text-xs border font-medium transition">Semua</button>
+          <button data-f="Diterima"  class="filter-btn filter-btn-inactive px-3 py-1 rounded-full text-xs border font-medium transition">✅ Diterima</button>
+          <button data-f="Direvisi"  class="filter-btn filter-btn-inactive px-3 py-1 rounded-full text-xs border font-medium transition">🔧 Direvisi</button>
+          <button data-f="Ditolak"   class="filter-btn filter-btn-inactive px-3 py-1 rounded-full text-xs border font-medium transition">❌ Ditolak</button>
+        </div>
+        <div class="flex gap-2">
+          <button id="btn-csv-out" class="bg-teal-600 hover:bg-teal-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium transition">⬇ Unduh CSV Hasil</button>
+          <button id="btn-print"   class="bg-gray-600 hover:bg-gray-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium transition">🖨 Cetak / PDF</button>
+        </div>
+      </div>
+      <div id="decision-counts" class="flex gap-2 flex-wrap mb-3 text-xs"></div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-xs border-collapse" id="tbl-results">
+          <thead id="thead-results" class="bg-gray-50 text-gray-500 uppercase"></thead>
+          <tbody id="tbody-results"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Distractor section -->
+    <section id="sec-distractor" class="hidden bg-white rounded-xl border border-gray-200 shadow-sm p-5 page-break-before">
+      <h2 class="text-base font-semibold text-indigo-700 mb-4">🎯 Analisis Distraktor / Pengecoh</h2>
+      <div id="distractor-body" class="space-y-5"></div>
+    </section>
+
+  </div><!-- /div-results -->
+
+</main>
+
+<footer class="mt-8 pb-4 text-center text-xs text-gray-400 no-print">
+  TapisButir &mdash; Semua perhitungan berjalan sepenuhnya di browser Anda. Data tidak dikirim ke server manapun.
+</footer>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     JAVASCRIPT — Full statistical engine + UI
+═══════════════════════════════════════════════════════════════ -->
+<script>
+"use strict";
+
+// ─────────────────────────────────────────────────────────────
+// STATISTICAL MATH ENGINE
+// ─────────────────────────────────────────────────────────────
+
+/** Lanczos log-gamma */
+function logGamma(x) {
+  const p = [
+    0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+    771.32342877765313, -176.61502916214059, 12.507343278686905,
+    -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7
+  ];
+  if (x < 0.5) {
+    return Math.log(Math.PI / Math.sin(Math.PI * x)) - logGamma(1 - x);
+  }
+  x -= 1;
+  let a = p[0];
+  const t = x + 7.5;
+  for (let i = 1; i < 9; i++) a += p[i] / (x + i);
+  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+}
+
+/** Regularized incomplete beta via continued fraction (Lentz) */
+function incBetaCF(x, a, b) {
+  const MAXIT = 300, EPS = 1e-12, FPMIN = 1e-30;
+  const qab = a + b, qap = a + 1, qam = a - 1;
+  let c = 1, d = 1 - qab * x / qap;
+  if (Math.abs(d) < FPMIN) d = FPMIN;
+  d = 1 / d;
+  let h = d;
+  for (let m = 1; m <= MAXIT; m++) {
+    const m2 = 2 * m;
+    let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+    d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN;
+    c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+    d = 1 / d; h *= d * c;
+    aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+    d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN;
+    c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN;
+    d = 1 / d;
+    const delta = d * c;
+    h *= delta;
+    if (Math.abs(delta - 1) < EPS) break;
+  }
+  return h;
+}
+
+function incBeta(x, a, b) {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  const lbeta = logGamma(a) + logGamma(b) - logGamma(a + b);
+  const front = Math.exp(a * Math.log(x) + b * Math.log(1 - x) - lbeta);
+  if (x < (a + 1) / (a + b + 2)) return front * incBetaCF(x, a, b) / a;
+  return 1 - front * incBetaCF(1 - x, b, a) / b;
+}
+
+/** Inverse incomplete beta via Halley's method */
+function incBetaInv(p, a, b) {
+  if (p <= 0) return 0;
+  if (p >= 1) return 1;
+  // Initial guess via normal approximation
+  let x = a / (a + b);
+  for (let i = 0; i < 200; i++) {
+    const err = incBeta(x, a, b) - p;
+    const lbeta = logGamma(a) + logGamma(b) - logGamma(a + b);
+    const pdf = Math.exp((a - 1) * Math.log(Math.max(x, 1e-300))
+                       + (b - 1) * Math.log(Math.max(1 - x, 1e-300)) - lbeta);
+    if (pdf < 1e-300) break;
+    const dx = err / pdf;
+    x = Math.max(1e-10, Math.min(1 - 1e-10, x - dx));
+    if (Math.abs(dx) < 1e-12 * x) break;
+  }
+  return x;
+}
+
+/** Inverse t-distribution (upper tail p) → returns positive t */
+function tInv(p, df) {
+  // p is the upper-tail probability; returns t such that P(T > t) = p
+  if (df <= 0) return Infinity;
+  if (p <= 0) return Infinity;
+  if (p >= 1) return 0;
+  // Relationship: P(T ≤ t) = 1 - p  for t > 0
+  // Using regularized incomplete beta:  P(T ≤ t) = 1 - I(df/(df+t²), df/2, 1/2)
+  // Equivalently, x = df/(df+t²) where I(x, df/2, 1/2) = 2p
+  const x = incBetaInv(2 * p, df / 2, 0.5);
+  return Math.sqrt(df * (1 - x) / x);
+}
+
+/**
+ * Critical r value (Pearson) for given N, alpha, tails.
+ * Formula: r = t / sqrt(t² + df)  where df = N-2
+ */
+function criticalR(N, alpha, tails) {
+  const df = N - 2;
+  if (df < 1) return 1;          // need at least N=3
+  const pTail = tails === 2 ? alpha / 2 : alpha;
+  const t = tInv(pTail, df);     // upper-tail critical t
+  if (!isFinite(t) || isNaN(t)) return 1;
+  return t / Math.sqrt(t * t + df);
+}
+
+// ─────────────────────────────────────────────────────────────
+// BASIC STATS
+// ─────────────────────────────────────────────────────────────
+
+function arrMean(arr) {
+  if (!arr.length) return 0;
+  return arr.reduce((s, v) => s + v, 0) / arr.length;
+}
+
+/** Population variance (÷N) — matches KR-20/Alpha convention */
+function arrVar(arr) {
+  if (arr.length < 2) return 0;
+  const m = arrMean(arr);
+  return arr.reduce((s, v) => s + (v - m) ** 2, 0) / arr.length;
+}
+
+/** Pearson product-moment r using the definitional formula from spec */
+function pearsonR(X, Y) {
+  const N = X.length;
+  if (N < 2) return 0;
+  let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0, sumY2 = 0;
+  for (let i = 0; i < N; i++) {
+    sumX  += X[i]; sumY  += Y[i];
+    sumXY += X[i] * Y[i];
+    sumX2 += X[i] * X[i];
+    sumY2 += Y[i] * Y[i];
+  }
+  const num = N * sumXY - sumX * sumY;
+  const den = Math.sqrt((N * sumX2 - sumX ** 2) * (N * sumY2 - sumY ** 2));
+  return den === 0 ? 0 : num / den;
+}
+
+/** Sort descending by total score (stable: ties broken by original index ascending).
+ *  Returns {upper, lower, size} index arrays for discrimination calculation. */
+function groupIndices(totals, pct) {
+  const N = totals.length;
+  const size = Math.floor(N * pct);
+  // Stable sort: primary key = score descending, secondary = original index ascending
+  const sorted = totals.map((s, i) => [s, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  return {
+    upper: sorted.slice(0, size).map(x => x[1]),
+    lower: sorted.slice(N - size).map(x => x[1]),
+    size
+  };
+}
+
+// ─────────────────────────────────────────────────────────────
+// MAIN ANALYSIS ENGINE
+// ─────────────────────────────────────────────────────────────
+function runAnalysis(cfg, items, responses) {
+  const N   = responses.length;
+  const k   = items.length;
+  const isDik = cfg.mode === 'dikotomis';
+  const alpha = parseFloat(cfg.alpha);
+  const tails = cfg.tail === 'two' ? 2 : 1;
+  const discPct = cfg.discMethod === '27' ? 0.27 : 0.5;
+  const nOpts = parseInt(cfg.numOpts);
+  const opts  = 'ABCDE'.slice(0, nOpts).split('');
+
+  // ── Score matrix (numeric)
+  const scoreMatrix = responses.map(resp =>
+    items.map((item, j) => {
+      if (isDik) return resp[j] === item.key ? 1 : 0;
+      return parseFloat(resp[j]);
+    })
+  );
+
+  // ── Total scores
+  const totals = scoreMatrix.map(row => row.reduce((a, b) => a + b, 0));
+
+  // ── r_tabel
+  const rt = criticalR(N, alpha, tails);
+
+  // ── Variance of totals
+  const varTotals = arrVar(totals);
+
+  // ── Group indices
+  const { upper, lower, size: gSize } = groupIndices(totals, discPct);
+
+  // ── Per-item results
+  const zeroVarItems = [];
+  const zeroVarTotalFlag = varTotals === 0; // varians total = 0 (seluruh responden skor total sama)
+
+  const itemResults = items.map((item, j) => {
+    const col = scoreMatrix.map(r => r[j]);
+    const varCol = arrVar(col);
+    const isZeroVar = varCol === 0 || zeroVarTotalFlag;
+    // Distinguish: flag item only if its own variance is 0
+    if (varCol === 0) zeroVarItems.push(item.code);
+
+    // Difficulty P
+    let P;
+    if (isDik) {
+      P = col.filter(v => v === 1).length / N;
+    } else {
+      P = arrMean(col) / item.maxScore;
+    }
+
+    // r_hitung
+    let r_hitung = 0;
+    if (!isZeroVar) {
+      if (!isDik && cfg.corrType === 'corrected') {
+        const corrTotal = totals.map((t, i) => t - col[i]);
+        r_hitung = pearsonR(col, corrTotal);
+      } else {
+        r_hitung = pearsonR(col, totals);
+      }
+    }
+    const isValid = !isZeroVar && r_hitung >= rt;
+
+    // Difficulty category
+    const diffCat = P > 0.70 ? 'Mudah' : P >= 0.30 ? 'Sedang' : 'Sukar';
+
+    // Discrimination D
+    let D = 0;
+    if (gSize > 0) {
+      if (isDik) {
+        const BA = upper.filter(i => col[i] === 1).length;
+        const BB = lower.filter(i => col[i] === 1).length;
+        D = BA / gSize - BB / gSize;
+      } else {
+        const meanA = arrMean(upper.map(i => col[i]));
+        const meanB = arrMean(lower.map(i => col[i]));
+        D = (meanA - meanB) / item.maxScore;
+      }
+    }
+    const discCat = D >= 0.70 ? 'Sangat Baik'
+                  : D >= 0.40 ? 'Baik'
+                  : D >= 0.20 ? 'Cukup'
+                  : D >= 0.00 ? 'Jelek'
+                  : 'Sangat Jelek';
+
+    // ── Auto decision (FR-07)
+    let decision, reason;
+    if (isZeroVar) {
+      decision = 'Ditolak';
+      reason = `Varians butir = 0 (P=${P.toFixed(3)}); semua skor identik.`;
+    } else if (isDik) {
+      if (isValid && D >= 0.20 && P >= 0.30 && P <= 0.70) {
+        decision = 'Diterima';
+        reason = `r=${r_hitung.toFixed(3)} ≥ r_tabel, daya beda ${discCat} (D=${D.toFixed(3)}), kesukaran Sedang (P=${P.toFixed(3)}).`;
+      } else if (isValid && D >= 0.20 && (P > 0.85 || P < 0.15)) {
+        decision = 'Direvisi';
+        reason = `Valid & daya beda ${discCat}, namun kesukaran ekstrem (P=${P.toFixed(3)}).`;
+      } else if (isValid && D >= 0.20) {
+        decision = 'Diterima';
+        reason = `r=${r_hitung.toFixed(3)} ≥ r_tabel, daya beda ${discCat} (D=${D.toFixed(3)}), P=${P.toFixed(3)} (${diffCat}).`;
+      } else if (isValid && D < 0.20) {
+        decision = 'Direvisi';
+        reason = `Valid (r=${r_hitung.toFixed(3)}), namun daya beda lemah (D=${D.toFixed(3)}, ${discCat}). Perbaiki soal.`;
+      } else if (!isValid && D >= 0.20) {
+        decision = 'Direvisi';
+        reason = `r=${r_hitung.toFixed(3)} < r_tabel=${rt.toFixed(3)}, daya beda masih ${discCat}. Perbaiki kunci/pengecoh.`;
+      } else {
+        decision = 'Ditolak';
+        reason = `r=${r_hitung.toFixed(3)} < r_tabel=${rt.toFixed(3)}, daya beda ${discCat} (D=${D.toFixed(3)}).`;
+      }
+    } else {
+      // Politomis
+      if (isValid && D >= 0.20 && P >= 0.30 && P <= 0.70) {
+        decision = 'Diterima';
+        reason = `r=${r_hitung.toFixed(3)} ≥ r_tabel, daya beda ${discCat}, proporsi wajar (P=${P.toFixed(3)}).`;
+      } else if (isValid && D >= 0.20) {
+        decision = 'Diterima';
+        reason = `r=${r_hitung.toFixed(3)} ≥ r_tabel, daya beda ${discCat} (D=${D.toFixed(3)}).`;
+      } else if (isValid && D < 0.20) {
+        decision = 'Direvisi';
+        reason = `Valid (r=${r_hitung.toFixed(3)}), namun daya beda rendah (D=${D.toFixed(3)}). Sempurnakan rubrik/redaksi.`;
+      } else if (!isValid && D >= 0.20) {
+        decision = 'Direvisi';
+        reason = `r=${r_hitung.toFixed(3)} < r_tabel, daya beda ${discCat}. Perbaiki instrumen.`;
+      } else {
+        decision = 'Ditolak';
+        reason = `r=${r_hitung.toFixed(3)} < r_tabel=${rt.toFixed(3)}, daya beda ${discCat} (D=${D.toFixed(3)}).`;
+      }
+    }
+
+    return {
+      code: item.code, desc: item.desc || '',
+      r_hitung, rt, isValid, P, diffCat, D, discCat,
+      decision, reason, isZeroVar, col,
+      key: item.key, minScore: item.minScore, maxScore: item.maxScore
+    };
+  });
+
+  // ── Reliability
+  let reliability = null, relLabel = '';
+  if (!isNaN(varTotals) && varTotals > 0 && k > 1) {
+    if (isDik) {
+      const sumPQ = itemResults.reduce((s, r) => s + r.P * (1 - r.P), 0);
+      reliability = (k / (k - 1)) * ((varTotals - sumPQ) / varTotals);
+      relLabel = 'KR-20';
+    } else {
+      const sumVarItems = itemResults.reduce((s, r) => s + arrVar(r.col), 0);
+      reliability = (k / (k - 1)) * (1 - sumVarItems / varTotals);
+      relLabel = "Cronbach's α";
+    }
+  }
+
+  // ── Distractor analysis
+  let distractorData = null;
+  if (isDik) {
+    distractorData = items.map((item, j) => {
+      const rawCol  = responses.map(r => r[j]);
+      const countAll = {}, countUp = {}, countLow = {};
+      opts.forEach(o => { countAll[o] = 0; countUp[o] = 0; countLow[o] = 0; });
+      rawCol.forEach(v => { if (v in countAll) countAll[v]++; });
+      upper.forEach(i => { const v = rawCol[i]; if (v in countUp) countUp[v]++; });
+      lower.forEach(i => { const v = rawCol[i]; if (v in countLow) countLow[v]++; });
+
+      const keyCount = countAll[item.key] || 0;
+      const optStats = opts.map(o => {
+        const cnt = countAll[o], isKey = o === item.key;
+        const pct = N > 0 ? cnt / N : 0;
+        let status = 'Kunci', warning = false;
+        if (!isKey) {
+          if (cnt === 0) status = 'Tidak Dipilih';
+          else if (pct < 0.05) status = 'Kurang Berfungsi';
+          else {
+            status = 'Berfungsi Baik';
+            if (cnt > keyCount) warning = true;
+          }
+        }
+        return { opt: o, isKey, cnt, pct, cntUp: countUp[o], cntLow: countLow[o], status, warning };
+      });
+      return { code: item.code, key: item.key, optStats, gSize };
+    });
+  }
+
+  return {
+    N, k, rt, varTotals, totals, reliability, relLabel,
+    itemResults, zeroVarItems, zeroVarTotalFlag, distractorData,
+    upper, lower, gSize, discPct, isDik
+  };
+}
+
+// ─────────────────────────────────────────────────────────────
+// APPLICATION STATE
+// ─────────────────────────────────────────────────────────────
+let S = {
+  mode: 'dikotomis',
+  k: 10, numOpts: 4, alpha: '0.05', tail: 'two',
+  discMethod: '50', corrType: 'raw',
+  items: [],     // [{code,desc,key,minScore,maxScore}]
+  responses: [], // string[][]
+};
+
+let lastResult = null;
+let activeFilter = 'all';
+
+function getOpts() { return 'ABCDE'.slice(0, S.numOpts).split(''); }
+
+// ── Ensure items array matches k
+function syncItems() {
+  const prev = S.items;
+  S.items = Array.from({ length: S.k }, (_, i) => ({
+    code: prev[i]?.code ?? `B${i + 1}`,
+    desc: prev[i]?.desc ?? '',
+    key:  prev[i]?.key  ?? 'A',
+    minScore: prev[i]?.minScore ?? 1,
+    maxScore: prev[i]?.maxScore ?? 4,
+  }));
+}
+
+// ── Ensure responses have correct column count
+function syncResponses(nRows) {
+  if (nRows !== undefined) {
+    while (S.responses.length < nRows) S.responses.push([]);
+  }
+  S.responses = S.responses.map(row => {
+    const r = [...row];
+    while (r.length < S.k) r.push('');
+    return r.slice(0, S.k);
+  });
+}
+
+// ─────────────────────────────────────────────────────────────
+// RENDER — Item config table
+// ─────────────────────────────────────────────────────────────
+function renderItems() {
+  const tbody = document.getElementById('tbody-items');
+  const th    = document.getElementById('th-key');
+  const opts  = getOpts();
+  th.textContent = S.mode === 'dikotomis' ? 'Kunci Jawaban' : 'Skor Min / Maks';
+  tbody.innerHTML = '';
+
+  S.items.forEach((item, i) => {
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-gray-50';
+
+    const keyCell = S.mode === 'dikotomis'
+      ? `<select class="ic-key border border-gray-300 rounded px-2 py-1 text-sm w-20" data-i="${i}">
+           ${opts.map(o => `<option value="${o}"${item.key===o?' selected':''}>${o}</option>`).join('')}
+         </select>`
+      : `<div class="flex items-center gap-1">
+           <input type="number" class="ic-min border border-gray-300 rounded px-2 py-1 text-sm w-16" data-i="${i}" value="${item.minScore}" min="0" placeholder="Min"/>
+           <span class="text-gray-400 text-xs">–</span>
+           <input type="number" class="ic-max border border-gray-300 rounded px-2 py-1 text-sm w-16" data-i="${i}" value="${item.maxScore}" min="1" placeholder="Maks"/>
+         </div>`;
+
+    tr.innerHTML = `
+      <td class="border border-gray-200 px-2 py-1">
+        <input class="ic-code border border-gray-300 rounded px-2 py-1 text-sm w-full" data-i="${i}" value="${item.code}" />
+      </td>
+      <td class="border border-gray-200 px-2 py-1">
+        <input class="ic-desc border border-gray-300 rounded px-2 py-1 text-sm w-full" data-i="${i}" value="${item.desc}" placeholder="Opsional" />
+      </td>
+      <td class="border border-gray-200 px-2 py-1">${keyCell}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  // Bind changes
+  tbody.querySelectorAll('.ic-code').forEach(el => el.addEventListener('input', e => {
+    S.items[+e.target.dataset.i].code = e.target.value.trim() || `B${+e.target.dataset.i + 1}`;
+    renderMatrixHead();
+  }));
+  tbody.querySelectorAll('.ic-desc').forEach(el => el.addEventListener('input', e => { S.items[+e.target.dataset.i].desc = e.target.value; }));
+  tbody.querySelectorAll('.ic-key').forEach(el => el.addEventListener('change', e => { S.items[+e.target.dataset.i].key = e.target.value; }));
+  tbody.querySelectorAll('.ic-min').forEach(el => el.addEventListener('input', e => { S.items[+e.target.dataset.i].minScore = +e.target.value; }));
+  tbody.querySelectorAll('.ic-max').forEach(el => el.addEventListener('input', e => { S.items[+e.target.dataset.i].maxScore = +e.target.value; }));
+}
+
+// ─────────────────────────────────────────────────────────────
+// RENDER — Matrix head
+// ─────────────────────────────────────────────────────────────
+function renderMatrixHead() {
+  document.getElementById('thead-matrix').innerHTML =
+    `<tr class="bg-indigo-50 text-indigo-700 text-xs font-semibold sticky top-0 z-10">
+       <th class="border border-gray-200 px-2 py-1.5 text-left min-w-[72px]">Resp.</th>
+       ${S.items.map(it => `<th class="border border-gray-200 px-2 py-1.5 min-w-[52px] text-center">${it.code}</th>`).join('')}
+       <th class="border border-gray-200 px-2 py-1.5 no-print">Aksi</th>
+     </tr>`;
+}
+
+// ─────────────────────────────────────────────────────────────
+// RENDER — Matrix body
+// ─────────────────────────────────────────────────────────────
+function renderMatrixBody() {
+  const tbody = document.getElementById('tbody-matrix');
+  tbody.innerHTML = '';
+  S.responses.forEach((row, ri) => {
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-gray-50';
+    const label = `R${String(ri + 1).padStart(2, '0')}`;
+    let html = `<td class="border border-gray-200 px-2 py-0.5 text-xs font-mono text-gray-500 whitespace-nowrap">${label}</td>`;
+    row.forEach((val, ci) => {
+      const safeVal = String(val).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      html += `<td class="border border-gray-200 p-0">
+        <input class="cell-input" data-r="${ri}" data-c="${ci}" value="${safeVal}" />
+      </td>`;
+    });
+    html += `<td class="border border-gray-200 px-1 py-0.5 text-center no-print">
+      <button class="del-row text-red-400 hover:text-red-600 text-xs font-bold" data-r="${ri}">✕</button>
+    </td>`;
+    tr.innerHTML = html;
+    tbody.appendChild(tr);
+  });
+
+  // ── Cell events
+  tbody.querySelectorAll('.cell-input').forEach(el => {
+    el.addEventListener('input', e => {
+      const r = +e.target.dataset.r, c = +e.target.dataset.c;
+      S.responses[r][c] = e.target.value.trim().toUpperCase();
+    });
+    el.addEventListener('keydown', e => {
+      if (e.key !== 'Tab' && e.key !== 'Enter') return;
+      e.preventDefault();
+      const r = +e.target.dataset.r, c = +e.target.dataset.c;
+      const nc = c + 1 < S.k ? c + 1 : 0;
+      const nr = c + 1 < S.k ? r : r + 1;
+      if (nr < S.responses.length) {
+        const next = tbody.querySelector(`[data-r="${nr}"][data-c="${nc}"]`);
+        if (next) next.focus();
+      }
+    });
+  });
+
+  tbody.querySelectorAll('.del-row').forEach(el => {
+    el.addEventListener('click', e => {
+      S.responses.splice(+e.target.dataset.r, 1);
+      renderMatrixBody();
+    });
+  });
+}
+
+function renderAll() {
+  renderItems();
+  renderMatrixHead();
+  renderMatrixBody();
+}
+
+// ─────────────────────────────────────────────────────────────
+// VALIDATE
+// ─────────────────────────────────────────────────────────────
+function validate() {
+  const errs = [];
+  const N = S.responses.length;
+  if (N < 3) errs.push(`Minimal 3 responden diperlukan (saat ini: ${N}).`);
+  if (S.k < 1) errs.push('Jumlah butir minimal 1.');
+  const opts = getOpts();
+
+  S.responses.forEach((row, ri) => {
+    if (row.length !== S.k) {
+      errs.push(`R${String(ri+1).padStart(2,'0')}: jumlah kolom (${row.length}) tidak sesuai jumlah butir (${S.k}).`);
+    }
+    row.forEach((val, ci) => {
+      const item = S.items[ci];
+      const lbl  = `R${String(ri+1).padStart(2,'0')} – ${item?.code || `B${ci+1}`}`;
+      if (val === '' || val == null) {
+        errs.push(`${lbl}: sel kosong.`);
+      } else if (S.mode === 'dikotomis') {
+        if (!opts.includes(val.toUpperCase()))
+          errs.push(`${lbl}: "${val}" bukan opsi valid (${opts.join('/')}).`);
+      } else {
+        const num = parseFloat(val);
+        if (isNaN(num)) errs.push(`${lbl}: "${val}" bukan angka.`);
+        else if (item && (num < item.minScore || num > item.maxScore))
+          errs.push(`${lbl}: ${num} di luar rentang [${item.minScore}–${item.maxScore}].`);
+      }
+    });
+  });
+  return errs;
+}
+
+// ─────────────────────────────────────────────────────────────
+// RENDER RESULTS
+// ─────────────────────────────────────────────────────────────
+function renderSummary(res) {
+  const relVal = res.reliability;
+  const relCat = relVal === null ? '—'
+    : relVal >= 0.90 ? 'Sangat Tinggi'
+    : relVal >= 0.70 ? 'Tinggi'
+    : relVal >= 0.50 ? 'Sedang' : 'Rendah';
+  const relColor = relVal === null ? 'text-gray-400'
+    : relVal >= 0.70 ? 'text-emerald-600'
+    : relVal >= 0.50 ? 'text-yellow-600' : 'text-red-500';
+
+  document.getElementById('summary-cards').innerHTML = `
+    <div class="bg-indigo-50 rounded-xl p-4 text-center">
+      <div class="text-3xl font-bold text-indigo-700">${res.N}</div>
+      <div class="text-xs text-indigo-500 mt-1">Responden (N)</div>
+    </div>
+    <div class="bg-blue-50 rounded-xl p-4 text-center">
+      <div class="text-3xl font-bold text-blue-700">${res.k}</div>
+      <div class="text-xs text-blue-500 mt-1">Butir (k)</div>
+    </div>
+    <div class="bg-purple-50 rounded-xl p-4 text-center">
+      <div class="text-3xl font-bold text-purple-700">${res.rt.toFixed(4)}</div>
+      <div class="text-xs text-purple-500 mt-1">r_tabel (df=${res.N-2}, α=${S.alpha}, ${S.tail==='two'?'2 arah':'1 arah'})</div>
+    </div>
+    <div class="bg-teal-50 rounded-xl p-4 text-center">
+      <div class="text-3xl font-bold ${relColor}">${relVal !== null ? relVal.toFixed(4) : '—'}</div>
+      <div class="text-xs text-teal-500 mt-1">${res.relLabel || '—'} (${relCat})</div>
+    </div>`;
+
+  const warn = document.getElementById('zero-warn');
+  if (res.zeroVarItems.length > 0 || res.zeroVarTotalFlag) {
+    warn.classList.remove('hidden');
+    const parts = [];
+    if (res.zeroVarItems.length > 0)
+      parts.push(`Butir dengan varians = 0 (semua skor identik): ${res.zeroVarItems.join(', ')}.`);
+    if (res.zeroVarTotalFlag)
+      parts.push('Varians skor total = 0 (semua responden memiliki skor total yang sama); korelasi semua butir tidak dapat dihitung.');
+    warn.textContent = '⚠ ' + parts.join(' ');
+  } else {
+    warn.classList.add('hidden');
+  }
+}
+
+function renderTable(res, filter) {
+  const isDik = res.isDik;
+  const thead = document.getElementById('thead-results');
+  const tbody = document.getElementById('tbody-results');
+
+  thead.innerHTML = `<tr>
+    <th class="border border-gray-200 px-2 py-2 text-left">Butir</th>
+    <th class="border border-gray-200 px-2 py-2 text-center">r_hitung</th>
+    <th class="border border-gray-200 px-2 py-2 text-center">r_tabel</th>
+    <th class="border border-gray-200 px-2 py-2 text-center">Validitas</th>
+    <th class="border border-gray-200 px-2 py-2 text-center">P (Kesukaran)</th>
+    <th class="border border-gray-200 px-2 py-2 text-center">D (Daya Beda)</th>
+    <th class="border border-gray-200 px-2 py-2 text-center">Keputusan</th>
+    <th class="border border-gray-200 px-2 py-2 text-left">Alasan</th>
+  </tr>`;
+
+  // Decision counts
+  const counts = { Diterima: 0, Direvisi: 0, Ditolak: 0 };
+  res.itemResults.forEach(r => counts[r.decision]++);
+  document.getElementById('decision-counts').innerHTML = `
+    <span class="bg-green-100 text-green-800 border border-green-200 px-3 py-1 rounded-full">✅ Diterima: ${counts.Diterima}</span>
+    <span class="bg-yellow-100 text-yellow-800 border border-yellow-200 px-3 py-1 rounded-full">🔧 Direvisi: ${counts.Direvisi}</span>
+    <span class="bg-red-100 text-red-800 border border-red-200 px-3 py-1 rounded-full">❌ Ditolak: ${counts.Ditolak}</span>
+    <span class="bg-gray-100 text-gray-700 border border-gray-200 px-3 py-1 rounded-full">Total: ${res.k}</span>`;
+
+  const rows = filter === 'all'
+    ? res.itemResults
+    : res.itemResults.filter(r => r.decision === filter);
+
+  tbody.innerHTML = rows.map(r => {
+    const badgeCls = r.decision === 'Diterima'
+      ? 'bg-green-100 text-green-800 border-green-300'
+      : r.decision === 'Direvisi'
+      ? 'bg-yellow-100 text-yellow-800 border-yellow-300'
+      : 'bg-red-100 text-red-800 border-red-300';
+
+    const validBadge = r.isZeroVar
+      ? '<span class="bg-gray-100 text-gray-500 border border-gray-300 text-xs px-2 py-0.5 rounded-full">Varians=0</span>'
+      : r.isValid
+      ? '<span class="bg-green-100 text-green-700 border border-green-300 text-xs px-2 py-0.5 rounded-full">Valid</span>'
+      : '<span class="bg-red-100 text-red-700 border border-red-300 text-xs px-2 py-0.5 rounded-full">Tidak Valid</span>';
+
+    const pColor = r.P >= 0.30 && r.P <= 0.70 ? 'text-emerald-700' : 'text-orange-600';
+    const dColor = r.D >= 0.40 ? 'text-emerald-700' : r.D >= 0.20 ? 'text-yellow-700' : 'text-red-600';
+
+    return `<tr class="hover:bg-gray-50">
+      <td class="border border-gray-200 px-2 py-1.5 font-semibold text-xs">
+        ${r.code}${r.desc ? `<div class="font-normal text-gray-400 text-xs">${r.desc}</div>` : ''}
+      </td>
+      <td class="border border-gray-200 px-2 py-1.5 text-center font-mono ${r.isZeroVar?'text-gray-400':''}">${r.isZeroVar ? '0.0000' : r.r_hitung.toFixed(4)}</td>
+      <td class="border border-gray-200 px-2 py-1.5 text-center font-mono">${r.rt.toFixed(4)}</td>
+      <td class="border border-gray-200 px-2 py-1.5 text-center">${validBadge}</td>
+      <td class="border border-gray-200 px-2 py-1.5 text-center ${pColor}">
+        ${r.P.toFixed(4)}<div class="text-xs">${r.diffCat}</div>
+      </td>
+      <td class="border border-gray-200 px-2 py-1.5 text-center ${dColor}">
+        ${r.D.toFixed(4)}<div class="text-xs">${r.discCat}</div>
+      </td>
+      <td class="border border-gray-200 px-2 py-1.5 text-center">
+        <span class="text-xs px-2 py-1 rounded-full border font-semibold ${badgeCls}">${r.decision}</span>
+      </td>
+      <td class="border border-gray-200 px-2 py-1.5 text-xs text-gray-600 max-w-xs">${r.reason}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderDistractors(res) {
+  const sec  = document.getElementById('sec-distractor');
+  const body = document.getElementById('distractor-body');
+  if (!res.distractorData) { sec.classList.add('hidden'); return; }
+  sec.classList.remove('hidden');
+  body.innerHTML = '';
+
+  res.distractorData.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'border border-gray-200 rounded-xl overflow-hidden';
+
+    const rows = item.optStats.map(opt => {
+      const bg = opt.isKey ? 'bg-blue-50' : opt.warning ? 'bg-red-50' : opt.status === 'Berfungsi Baik' ? 'bg-green-50' : opt.status === 'Kurang Berfungsi' ? 'bg-yellow-50' : 'bg-gray-50';
+      const textCls = opt.isKey ? 'text-blue-700' : opt.warning ? 'text-red-700 font-semibold' : 'text-gray-700';
+      const warn = opt.warning ? ' ⚠ <span class="text-red-600 font-bold">Dominan!</span>' : '';
+      return `<tr class="${bg} ${textCls}">
+        <td class="border border-gray-200 px-3 py-1.5 font-bold text-center">${opt.opt}${opt.isKey ? ' 🔑' : ''}</td>
+        <td class="border border-gray-200 px-3 py-1.5 text-center">${opt.cnt}</td>
+        <td class="border border-gray-200 px-3 py-1.5 text-center">${(opt.pct * 100).toFixed(1)}%</td>
+        <td class="border border-gray-200 px-3 py-1.5 text-center">${opt.cntUp}</td>
+        <td class="border border-gray-200 px-3 py-1.5 text-center">${opt.cntLow}</td>
+        <td class="border border-gray-200 px-3 py-1.5 text-xs">${opt.status}${warn}</td>
+      </tr>`;
+    }).join('');
+
+    div.innerHTML = `
+      <div class="bg-gray-50 px-4 py-2 font-semibold text-sm text-gray-700 border-b border-gray-200">
+        Butir ${item.code} — Kunci: <strong>${item.key}</strong>
+        <span class="text-xs font-normal text-gray-500 ml-2">(Kelompok atas/bawah: ${item.gSize > 0 ? item.gSize + ' responden masing-masing' : '— N terlalu kecil untuk grup'})</span>
+      </div>
+      ${item.gSize === 0 ? '<div class="bg-amber-50 border-b border-amber-100 px-4 py-2 text-xs text-amber-700">⚠ Jumlah responden terlalu sedikit untuk membentuk kelompok atas/bawah — statistik Klp Atas dan Klp Bawah tidak tersedia.</div>' : ''}
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-xs">
+          <thead>
+            <tr class="bg-gray-100 text-gray-500 uppercase text-xs">
+              <th class="border border-gray-200 px-3 py-1.5">Opsi</th>
+              <th class="border border-gray-200 px-3 py-1.5">Total</th>
+              <th class="border border-gray-200 px-3 py-1.5">% Total</th>
+              <th class="border border-gray-200 px-3 py-1.5">Klp Atas</th>
+              <th class="border border-gray-200 px-3 py-1.5">Klp Bawah</th>
+              <th class="border border-gray-200 px-3 py-1.5">Status</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+    body.appendChild(div);
+  });
+}
+
+function setFilterBtn(active) {
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    const isA = b.dataset.f === active;
+    b.classList.toggle('filter-btn-active', isA);
+    b.classList.toggle('filter-btn-inactive', !isA);
+  });
+}
+
+// ─────────────────────────────────────────────────────────────
+// CSV EXPORT
+// ─────────────────────────────────────────────────────────────
+function exportCSV(res) {
+  const isDik = res.isDik;
+  const hdr = ['Butir','Deskripsi','r_hitung','r_tabel','Validitas','P','Kat_Kesukaran','D','Kat_DayaBeda','Keputusan','Alasan'];
+  if (isDik) hdr.push('Ringkasan_Distraktor');
+
+  const rows = res.itemResults.map((r, j) => {
+    const cells = [
+      r.code,
+      `"${r.desc}"`,
+      r.isZeroVar ? '0' : r.r_hitung.toFixed(6),
+      r.rt.toFixed(6),
+      r.isValid ? 'Valid' : 'Tidak Valid',
+      r.P.toFixed(6), r.diffCat,
+      r.D.toFixed(6), r.discCat,
+      r.decision,
+      `"${r.reason}"`,
+    ];
+    if (isDik && res.distractorData) {
+      const d = res.distractorData[j];
+      const s = d.optStats.filter(o => !o.isKey)
+        .map(o => `${o.opt}:${o.status.replace(/ /g,'-')}(${(o.pct*100).toFixed(1)}%)${o.warning?'[DOM]':''}`)
+        .join(' | ');
+      cells.push(`"${s}"`);
+    }
+    return cells.join(',');
+  });
+
+  const csv = '\ufeff' + [hdr.join(','), ...rows].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = Object.assign(document.createElement('a'), {
+    href: url, download: `TapisButir_${S.mode}_${new Date().toISOString().slice(0,10)}.csv`
+  });
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ─────────────────────────────────────────────────────────────
+// CSV TEMPLATE DOWNLOAD
+// ─────────────────────────────────────────────────────────────
+function downloadTemplate() {
+  const hdr = ['Responden', ...S.items.map(i => i.code)].join(',');
+  const opts = getOpts();
+  const rows = Array.from({ length: 5 }, (_, i) => {
+    const vals = S.items.map(item =>
+      S.mode === 'dikotomis' ? opts[0] : item.minScore
+    );
+    return [`R${String(i+1).padStart(2,'0')}`, ...vals].join(',');
+  });
+  const csv  = [hdr, ...rows].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url  = URL.createObjectURL(blob);
+  const a    = Object.assign(document.createElement('a'), {
+    href: url, download: `Template_TapisButir_${S.mode}.csv`
+  });
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ─────────────────────────────────────────────────────────────
+// CSV IMPORT
+// ─────────────────────────────────────────────────────────────
+function importCSV(text) {
+  const lines = text.trim().split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) { alert('CSV terlalu pendek (minimal 2 baris: header + 1 data).'); return; }
+
+  const header = lines[0].split(',').map(s => s.trim());
+  const colCount = header.length - 1; // exclude "Responden"
+
+  if (colCount !== S.k) {
+    if (!confirm(`CSV punya ${colCount} butir, konfigurasi saat ini ${S.k}. Sesuaikan jumlah butir ke ${colCount}?`)) return;
+    S.k = colCount;
+    document.getElementById('cfg-k').value = S.k;
+    syncItems();
+    header.slice(1).forEach((code, i) => { S.items[i].code = code; });
+  }
+
+  const newResp = lines.slice(1).map(line => {
+    const parts = line.split(',').map(s => s.trim());
+    return parts.slice(1, S.k + 1).map(v => v.toUpperCase()).concat(
+      Array(Math.max(0, S.k - parts.length + 1)).fill('')
+    );
+  });
+
+  S.responses = newResp;
+  syncResponses();
+  renderAll();
+  alert(`✓ Berhasil mengimpor ${newResp.length} responden dari CSV.`);
+}
+
+// ─────────────────────────────────────────────────────────────
+// SAMPLE DATA
+// ─────────────────────────────────────────────────────────────
+const SAMPLE_DIK = {
+  items: [
+    { code:'B1',  desc:'Pemahaman konsep dasar',   key:'B', minScore:0, maxScore:1 },
+    { code:'B2',  desc:'Aplikasi rumus',            key:'A', minScore:0, maxScore:1 },
+    { code:'B3',  desc:'Analisis grafik',           key:'C', minScore:0, maxScore:1 },
+    { code:'B4',  desc:'Interpretasi data',         key:'D', minScore:0, maxScore:1 },
+    { code:'B5',  desc:'Sintesis informasi',        key:'B', minScore:0, maxScore:1 },
+    { code:'B6',  desc:'Evaluasi hasil',            key:'A', minScore:0, maxScore:1 },
+    { code:'B7',  desc:'Penerapan teori',           key:'C', minScore:0, maxScore:1 },
+    { code:'B8',  desc:'Pengambilan keputusan',     key:'B', minScore:0, maxScore:1 },
+    { code:'B9',  desc:'Identifikasi masalah',      key:'D', minScore:0, maxScore:1 },
+    { code:'B10', desc:'Klasifikasi objek',         key:'A', minScore:0, maxScore:1 },
+  ],
+  responses: [
+    ['B','A','C','D','B','A','C','B','D','A'],
+    ['B','A','C','D','B','A','C','B','D','A'],
+    ['B','A','C','D','B','A','C','A','D','A'],
+    ['B','A','C','D','A','A','C','B','D','A'],
+    ['B','A','C','D','B','A','C','B','D','A'],
+    ['A','A','C','D','B','A','C','B','D','A'],
+    ['B','A','B','D','B','A','C','B','D','A'],
+    ['B','C','C','D','B','A','C','B','A','A'],
+    ['B','A','C','A','B','B','C','B','D','A'],
+    ['B','A','C','D','B','A','A','B','D','B'],
+    ['C','B','A','C','A','B','D','C','B','C'],
+    ['A','C','B','A','C','C','A','D','C','B'],
+    ['D','A','D','B','D','D','B','A','A','D'],
+    ['B','D','C','C','B','A','C','B','D','A'],
+    ['B','A','C','D','B','A','C','B','C','A'],
+    ['B','A','C','D','C','A','C','B','D','C'],
+    ['B','A','C','D','B','C','C','B','D','A'],
+    ['B','A','C','D','B','A','B','B','D','A'],
+    ['B','A','C','D','B','A','C','C','D','A'],
+    ['B','A','C','D','B','A','C','B','B','A'],
+  ]
+};
+
+const SAMPLE_POL = {
+  items: [
+    { code:'B1',  desc:'Pemahaman konsep',      key:'', minScore:1, maxScore:4 },
+    { code:'B2',  desc:'Ketepatan prosedur',     key:'', minScore:1, maxScore:4 },
+    { code:'B3',  desc:'Kelengkapan jawaban',    key:'', minScore:0, maxScore:4 },
+    { code:'B4',  desc:'Keruntutan argumen',     key:'', minScore:1, maxScore:5 },
+    { code:'B5',  desc:'Orisinalitas gagasan',   key:'', minScore:1, maxScore:4 },
+    { code:'B6',  desc:'Ketepatan contoh',       key:'', minScore:0, maxScore:4 },
+    { code:'B7',  desc:'Penguasaan istilah',     key:'', minScore:1, maxScore:4 },
+    { code:'B8',  desc:'Kedalaman analisis',     key:'', minScore:1, maxScore:5 },
+    { code:'B9',  desc:'Kekritisan evaluasi',    key:'', minScore:0, maxScore:4 },
+    { code:'B10', desc:'Sistematika penulisan',  key:'', minScore:1, maxScore:4 },
+  ],
+  responses: [
+    ['4','4','3','5','4','4','4','5','4','4'],
+    ['3','3','3','4','3','3','3','4','3','3'],
+    ['4','4','4','5','4','4','4','5','4','4'],
+    ['2','2','2','3','2','2','2','3','2','2'],
+    ['3','4','3','4','3','3','3','4','3','4'],
+    ['4','4','3','5','4','4','4','5','3','4'],
+    ['1','2','1','2','1','1','1','2','1','2'],
+    ['3','3','3','4','3','3','3','4','3','3'],
+    ['4','4','4','5','4','4','4','5','4','4'],
+    ['2','3','2','3','2','2','2','3','2','3'],
+    ['3','3','3','4','3','3','3','4','3','3'],
+    ['4','4','3','5','4','4','4','5','4','4'],
+    ['1','1','1','2','1','1','2','2','1','1'],
+    ['3','4','3','4','3','3','4','4','3','4'],
+    ['4','4','4','5','4','4','4','5','4','4'],
+    ['2','2','2','3','2','2','2','3','2','2'],
+    ['3','3','3','4','3','3','3','4','3','3'],
+    ['4','4','3','5','3','4','4','5','4','4'],
+    ['2','3','2','3','2','2','3','3','2','3'],
+    ['3','4','3','4','3','3','3','4','3','4'],
+  ]
+};
+
+// ─────────────────────────────────────────────────────────────
+// EVENT WIRING
+// ─────────────────────────────────────────────────────────────
+
+document.getElementById('cfg-mode').addEventListener('change', e => {
+  S.mode = e.target.value;
+  document.getElementById('wrap-opts').style.display  = S.mode === 'dikotomis' ? '' : 'none';
+  document.getElementById('wrap-corr').classList.toggle('hidden', S.mode === 'dikotomis');
+});
+
+document.getElementById('btn-apply').addEventListener('click', () => {
+  // Read DOM state
+  S.mode      = document.getElementById('cfg-mode').value;
+  S.k         = Math.max(1, Math.min(100, parseInt(document.getElementById('cfg-k').value) || 10));
+  S.numOpts   = parseInt(document.getElementById('cfg-opts').value);
+  S.alpha     = document.getElementById('cfg-alpha').value;
+  S.tail      = document.getElementById('cfg-tail').value;
+  S.discMethod= document.getElementById('cfg-disc').value;
+  S.corrType  = document.getElementById('cfg-corr').value;
+  document.getElementById('cfg-k').value = S.k;
+
+  // Read current item codes/keys before reinit
+  document.querySelectorAll('.ic-code').forEach(el => { S.items[+el.dataset.i] && (S.items[+el.dataset.i].code = el.value); });
+  document.querySelectorAll('.ic-key').forEach(el  => { S.items[+el.dataset.i] && (S.items[+el.dataset.i].key  = el.value); });
+  document.querySelectorAll('.ic-min').forEach(el  => { S.items[+el.dataset.i] && (S.items[+el.dataset.i].minScore = +el.value); });
+  document.querySelectorAll('.ic-max').forEach(el  => { S.items[+el.dataset.i] && (S.items[+el.dataset.i].maxScore = +el.value); });
+  // Read cell values
+  document.querySelectorAll('.cell-input').forEach(el => {
+    S.responses[+el.dataset.r] && (S.responses[+el.dataset.r][+el.dataset.c] = el.value.trim().toUpperCase());
+  });
+
+  syncItems();
+  syncResponses(S.responses.length || 5);
+  renderAll();
+  document.getElementById('div-results').classList.add('hidden');
+  document.getElementById('div-errors').classList.add('hidden');
+});
+
+document.getElementById('btn-add-row').addEventListener('click', () => {
+  S.responses.push(Array(S.k).fill(''));
+  renderMatrixBody();
+});
+
+document.getElementById('btn-sample').addEventListener('click', () => {
+  const sample = S.mode === 'dikotomis' ? SAMPLE_DIK : SAMPLE_POL;
+  S.k        = sample.items.length;
+  S.numOpts  = S.mode === 'dikotomis' ? 4 : S.numOpts; // keep numOpts consistent
+  S.items    = sample.items.map(it => ({ ...it }));
+  S.responses= sample.responses.map(r => [...r]);
+  // Sync DOM controls
+  document.getElementById('cfg-k').value     = S.k;
+  document.getElementById('cfg-opts').value  = String(S.numOpts);
+  document.getElementById('wrap-opts').style.display  = S.mode === 'dikotomis' ? '' : 'none';
+  document.getElementById('wrap-corr').classList.toggle('hidden', S.mode === 'dikotomis');
+  renderAll();
+  document.getElementById('div-results').classList.add('hidden');
+  document.getElementById('div-errors').classList.add('hidden');
+});
+
+document.getElementById('btn-tpl').addEventListener('click', downloadTemplate);
+
+document.getElementById('inp-csv').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = ev => importCSV(ev.target.result);
+  reader.readAsText(f);
+  e.target.value = '';
+});
+
+document.getElementById('btn-analyze').addEventListener('click', () => {
+  // Flush DOM → state
+  document.querySelectorAll('.ic-code').forEach(el => { const i = +el.dataset.i; if (S.items[i]) S.items[i].code = el.value.trim() || S.items[i].code; });
+  document.querySelectorAll('.ic-desc').forEach(el => { const i = +el.dataset.i; if (S.items[i]) S.items[i].desc = el.value; });
+  document.querySelectorAll('.ic-key').forEach(el  => { const i = +el.dataset.i; if (S.items[i]) S.items[i].key  = el.value; });
+  document.querySelectorAll('.ic-min').forEach(el  => { const i = +el.dataset.i; if (S.items[i]) S.items[i].minScore = +el.value; });
+  document.querySelectorAll('.ic-max').forEach(el  => { const i = +el.dataset.i; if (S.items[i]) S.items[i].maxScore = +el.value; });
+  document.querySelectorAll('.cell-input').forEach(el => {
+    const r = +el.dataset.r, c = +el.dataset.c;
+    if (S.responses[r]) S.responses[r][c] = el.value.trim().toUpperCase();
+  });
+
+  const errs = validate();
+  const errDiv  = document.getElementById('div-errors');
+  const errList = document.getElementById('ul-errors');
+  if (errs.length > 0) {
+    errDiv.classList.remove('hidden');
+    errList.innerHTML = errs.slice(0, 20).map(e => `<li>${e}</li>`).join('');
+    if (errs.length > 20) errList.innerHTML += `<li>…dan ${errs.length - 20} kesalahan lain.</li>`;
+    document.getElementById('div-results').classList.add('hidden');
+    errDiv.scrollIntoView({ behavior: 'smooth' });
+    return;
+  }
+  errDiv.classList.add('hidden');
+
+  lastResult = runAnalysis({
+    mode: S.mode, alpha: S.alpha, tail: S.tail,
+    discMethod: S.discMethod, corrType: S.corrType, numOpts: S.numOpts
+  }, S.items, S.responses);
+
+  activeFilter = 'all';
+  setFilterBtn('all');
+  renderSummary(lastResult);
+  renderTable(lastResult, 'all');
+  renderDistractors(lastResult);
+  document.getElementById('div-results').classList.remove('hidden');
+  document.getElementById('div-results').scrollIntoView({ behavior: 'smooth' });
+});
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  if (!confirm('Reset semua data dan konfigurasi?')) return;
+  S.items = []; S.responses = [];
+  S.k = 10; document.getElementById('cfg-k').value = 10;
+  syncItems(); syncResponses(5);
+  renderAll();
+  document.getElementById('div-results').classList.add('hidden');
+  document.getElementById('div-errors').classList.add('hidden');
+  lastResult = null;
+});
+
+document.getElementById('filter-btns').addEventListener('click', e => {
+  const btn = e.target.closest('.filter-btn');
+  if (!btn || !lastResult) return;
+  activeFilter = btn.dataset.f;
+  setFilterBtn(activeFilter);
+  renderTable(lastResult, activeFilter);
+});
+
+document.getElementById('btn-csv-out').addEventListener('click', () => { if (lastResult) exportCSV(lastResult); });
+
+document.getElementById('btn-print').addEventListener('click', () => {
+  document.getElementById('print-meta').textContent =
+    `Mode: ${S.mode} | α=${S.alpha} | Arah: ${S.tail==='two'?'Dua':'Satu'} | Metode: ${S.discMethod}% | Dicetak: ${new Date().toLocaleString('id-ID')}`;
+  window.print();
+});
+
+// ─────────────────────────────────────────────────────────────
+// BOOT
+// ─────────────────────────────────────────────────────────────
+(function boot() {
+  document.getElementById('wrap-opts').style.display = '';
+  document.getElementById('wrap-corr').classList.add('hidden');
+  syncItems();
+  syncResponses(5);
+  renderAll();
+  setFilterBtn('all');
+})();
+</script>
+</body>
+</html>
